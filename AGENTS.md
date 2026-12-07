@@ -88,7 +88,7 @@ chmod 600 ~/.config/sakura-subagent-mcp/.env
 利用者がトークンを書いたと言ったら、次のコマンドで疎通を確認できます。トークンの値は表示されません。
 
 ```bash
-uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-ai --no-stream "OKとだけ返して"
+uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent --no-stream "OKとだけ返して"
 ```
 
 `設定エラー: SAKURA_AI_TOKEN が未設定です` と出たら、ファイルの保存場所と書き方を利用者に確認してもらってください。`HTTP 401` ならトークンの値が誤っています。

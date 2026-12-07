@@ -9,7 +9,7 @@
 - 外部の依存はなく、Python 標準ライブラリのみで動作します。
 - uv / uvx に対応しており、`uvx` の一行で起動でき、仮想環境やパスの管理が不要です。
 - MCP ツールは質問・レビュー用の `sakura_deepseek_ask` と、ワークスペースを自分で調べて編集もできる `sakura_deepseek_subagent` の2つです。
-- CLI も付いており、`sakura-ai` コマンドでターミナルから直接チャットできます。
+- CLI も付いており、`sakura-subagent` コマンドでターミナルから直接チャットできます。
 
 ## エージェントに設定してもらう
 
@@ -182,24 +182,24 @@ args = ["--from", "git+https://github.com/Rickybit/sakura-subagent-mcp", "sakura
 
 エージェントには「DeepSeek V4.1 にこのコードをレビューさせて」「GLM 5.3 のサブエージェントにこのリポジトリを調査させて」のように頼めば呼び出されます。
 
-## 4. CLI（`sakura-ai`）
+## 4. CLI（`sakura-subagent`）
 
 ```bash
 # インストールせずに実行
-uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-ai "DeepSeek-V4.1の特徴を3行で教えて"
+uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent "DeepSeek-V4.1の特徴を3行で教えて"
 
 # 対話モード（引数なし）。/clear で履歴を消去、exit で終了
-sakura-ai
+sakura-subagent
 
 # 思考過程も表示
-sakura-ai --show-reasoning "素数判定のPythonコードを書いて"
+sakura-subagent --show-reasoning "素数判定のPythonコードを書いて"
 
 # 画像を添付（マルチモーダル対応モデル）
-sakura-ai -i ./sample.png "この画像の内容を説明して"
+sakura-subagent -i ./sample.png "この画像の内容を説明して"
 
 # モデルを切り替える / 生の JSON を見る
-sakura-ai -m preview/GLM-5.3-Flash "こんにちは！"
-sakura-ai --raw "こんにちは！"
+sakura-subagent -m preview/GLM-5.3-Flash "こんにちは！"
+sakura-subagent --raw "こんにちは！"
 ```
 
 ## 5. 疎通テスト（curl）
@@ -217,7 +217,7 @@ git clone https://github.com/Rickybit/sakura-subagent-mcp.git
 cd sakura-subagent-mcp
 cp .env.example .env   # トークンを記入
 
-uv run sakura-ai "こんにちは！"
+uv run sakura-subagent "こんにちは！"
 uv run sakura-subagent-mcp   # Stdio MCP サーバー（標準入力で JSON-RPC を待ち受け）
 
 uv run python -m unittest discover -s tests   # テスト（ネットワーク不要）
@@ -238,7 +238,7 @@ uv run python -m unittest discover -s tests   # テスト（ネットワーク�
 ├── src/sakura_subagent_mcp/
 │   ├── config.py   # .env の探索と設定の読み込み
 │   ├── client.py   # さくらのAI Engine API クライアント
-│   ├── cli.py      # sakura-ai コマンド
+│   ├── cli.py      # sakura-subagent コマンド
 │   └── server.py   # MCP サーバー（sakura-subagent-mcp コマンド）
 ├── tests/          # unittest（標準ライブラリのみ）
 └── scripts/test_token.sh

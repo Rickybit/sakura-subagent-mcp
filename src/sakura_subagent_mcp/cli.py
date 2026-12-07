@@ -1,4 +1,4 @@
-"""さくらのAI Engine 用 CLI（`sakura-ai` コマンド）。"""
+"""さくらのAI Engine 用 CLI（`sakura-subagent` コマンド）。"""
 
 from __future__ import annotations
 
@@ -164,7 +164,7 @@ def run_interactive(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="sakura-ai",
+        prog="sakura-subagent",
         description="さくらのAI Engine のモデル（既定: DeepSeek-V4.1-Flash-1017）を利用するCLI",
     )
     parser.add_argument("prompt", nargs="?", help="送信するプロンプト（省略すると対話モードで起動）")
