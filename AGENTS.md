@@ -1,6 +1,6 @@
 # AGENTS.md
 
-このファイルは、コーディングエージェント（Claude Code、Codex CLI、Gemini CLI、Cursor、Antigravity など）向けの指示書です。
+このファイルは、コーディングエージェント（Claude Code、Codex CLI、Gemini CLI、Antigravity など）向けの指示書です。
 
 - 利用者がこのリポジトリを渡して「設定して」と頼んだときは、**セットアップ手順**に従ってください。
 - このリポジトリのコードを変更するときは、**開発ルール**に従ってください。
@@ -62,7 +62,6 @@ chmod 600 ~/.config/sakura-subagent-mcp/.env
 | --- | --- |
 | Claude Code | `claude mcp add --scope user sakura -- uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent-mcp` |
 | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json`（Windows は `%APPDATA%\Claude\claude_desktop_config.json`）の `mcpServers` |
-| Cursor | `~/.cursor/mcp.json` の `mcpServers` |
 | Gemini CLI | `~/.gemini/settings.json` の `mcpServers` |
 | Antigravity | MCP 設定（`mcp_config.json`）の `mcpServers` |
 | Codex CLI | `~/.codex/config.toml` の `[mcp_servers.sakura]`（`command` と `args` を上と同じ値で） |

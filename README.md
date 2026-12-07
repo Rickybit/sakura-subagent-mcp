@@ -90,10 +90,6 @@ claude mcp add --scope user sakura -- uvx --from git+https://github.com/Rickybit
 }
 ```
 
-### Cursor
-
-`~/.cursor/mcp.json`（プロジェクト単位なら `.cursor/mcp.json`）に、Claude Desktop と同じ `mcpServers` の形で書きます。
-
 ### Gemini CLI
 
 `~/.gemini/settings.json`
