@@ -68,7 +68,6 @@ uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent-m
 > [!TIP]
 > - Claude Desktop など GUI アプリからは `uvx` にパスが通っていないことがあります。その場合は `which uvx` で調べた絶対パス（例: `/Users/you/.local/bin/uvx`）を `command` に書いてください。
 > - 毎回 GitHub を見に行かせたくない場合は `uv tool install git+https://github.com/Rickybit/sakura-subagent-mcp` でインストールし、`command` を `sakura-subagent-mcp` にします。更新は `uv tool upgrade sakura-subagent-mcp` です。
-> - リポジトリがプライベートの間は、そのリポジトリを読める Git 認証（`gh auth login` など）が必要です。
 
 ### Claude Code
 

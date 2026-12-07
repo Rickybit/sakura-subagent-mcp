@@ -37,7 +37,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent-mcp
 ```
 
-出力に `sakura_deepseek_ask` と `sakura_deepseek_subagent` が含まれていれば成功です。リポジトリにアクセスできないというエラーが出たら、利用者に GitHub の認証（`gh auth login` など）を頼んでください。
+出力に `sakura_deepseek_ask` と `sakura_deepseek_subagent` が含まれていれば成功です。GitHub からの取得に失敗したら、エラーの内容を利用者に伝え、ネットワーク接続を確かめてもらってください。
 
 ### 3. トークンの置き場所を用意する
 
