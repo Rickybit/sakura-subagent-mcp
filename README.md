@@ -4,7 +4,7 @@
 > **非公式プロジェクトです。** さくらインターネット株式会社とは関係がなく、同社による公式のサポートや保証はありません。
 > 「さくらのAI Engine」はさくらインターネット株式会社が提供するサービスです。利用にあたっては同サービスの利用規約・料金体系に従ってください。
 
-[さくらのAI Engine](https://manual.sakura.ad.jp/cloud/ai-engine/) で提供されるモデル（DeepSeek-V4.1-Flash、GLM-5.3-Flash など）を、MCP 対応のコーディングエージェントから**サブエージェント**として呼び出すための Stdio MCP サーバーと CLI です。
+[さくらのAI Engine](https://manual.sakura.ad.jp/cloud/ai-engine/02-howto.html) で提供されるモデル（DeepSeek-V4.1-Flash、GLM-5.3-Flash など）を、MCP 対応のコーディングエージェントから**サブエージェント**として呼び出すための Stdio MCP サーバーと CLI です。
 
 - 外部の依存はなく、Python 標準ライブラリのみで動作します。
 - uv / uvx に対応しており、`uvx` の一行で起動でき、仮想環境やパスの管理が不要です。

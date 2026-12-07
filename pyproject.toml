@@ -1,6 +1,6 @@
 [project]
 name = "sakura-subagent-mcp"
-version = "1.3.0"
+version = "1.3.1"
 description = "Unofficial MCP server to use Sakura AI Engine models (DeepSeek-V4.1, GLM-5.3, etc.) as AI subagents"
 readme = "README.md"
 license = "MIT"

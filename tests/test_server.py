@@ -198,6 +198,36 @@ class ToolEditFileTests(unittest.TestCase):
         self.assertEqual(self.modified, set())
 
 
+class SymlinkTests(unittest.TestCase):
+    """シンボリックリンク経由で .env やワークスペース外を読めないこと。"""
+
+    def setUp(self) -> None:
+        self._ws = tempfile.TemporaryDirectory()
+        self._out = tempfile.TemporaryDirectory()
+        self.root = Path(self._ws.name)
+        (self.root / ".env").write_text("SAKURA_AI_TOKEN=TOPSECRET\n", encoding="utf-8")
+        (self.root / "ok.txt").write_text("TOPSECRET_IS_A_WORD_HERE\n", encoding="utf-8")
+        outside = Path(self._out.name) / "private.txt"
+        outside.write_text("OUTSIDE_SECRET\n", encoding="utf-8")
+        os.symlink(self.root / ".env", self.root / "notes.txt")
+        os.symlink(outside, self.root / "link_out.txt")
+
+    def tearDown(self) -> None:
+        self._ws.cleanup()
+        self._out.cleanup()
+
+    def test_read_through_symlink_is_blocked(self) -> None:
+        for name in ("notes.txt", "link_out.txt"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                server.tool_read_file(self.root, name)
+
+    def test_search_skips_symlinks_to_secrets_and_outside(self) -> None:
+        result = server.tool_search_text(self.root, "SECRET")
+        self.assertIn("ok.txt", result)
+        self.assertNotIn("SAKURA_AI_TOKEN", result)
+        self.assertNotIn("OUTSIDE_SECRET", result)
+
+
 class HandleRequestTests(unittest.TestCase):
     """handle_request の JSON-RPC 応答。"""
 

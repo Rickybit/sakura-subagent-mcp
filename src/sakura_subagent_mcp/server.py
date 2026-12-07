@@ -178,12 +178,17 @@ def tool_search_text(root: Path, pattern: str, path: str = ".", max_matches: int
 
     for fpath in files_to_scan:
         try:
+            # シンボリックリンクはリンク先で判定する（ワークスペース外・.git・.env を指すものは飛ばす）
+            try:
+                fpath = resolve_safe_path(root, str(fpath))
+            except ValueError:
+                continue
             if fpath.stat().st_size > 1_000_000:
                 continue
             raw = fpath.read_bytes()
             if b"\x00" in raw[:1024]:
                 continue
-            rel = fpath.resolve().relative_to(root_resolved)
+            rel = fpath.relative_to(root_resolved)
             for idx, line in enumerate(raw.decode("utf-8", errors="replace").splitlines(), start=1):
                 if regex.search(line):
                     matches.append(f"{rel}:{idx}: {line[:240]}")
