@@ -11,6 +11,18 @@
 - MCP ツールは質問・レビュー用の `sakura_deepseek_ask` と、ワークスペースを自分で調べて編集もできる `sakura_deepseek_subagent` の2つです。
 - CLI も付いており、`sakura-ai` コマンドでターミナルから直接チャットできます。
 
+## エージェントに設定してもらう
+
+コーディングエージェント（Claude Code、Codex CLI、Gemini CLI など）に、このリポジトリの URL を渡して次のように頼んでください。
+
+```text
+https://github.com/Rickybit/sakura-subagent-mcp の AGENTS.md に従って、sakura-subagent-mcp を設定して
+```
+
+エージェントは [AGENTS.md](AGENTS.md) の手順に従い、uv の確認から MCP クライアントへの登録までを行います。利用者が行うのは、最後に案内されるファイル（`~/.config/sakura-subagent-mcp/.env`）にトークンを書き込むことだけです。AGENTS.md では、トークンを尋ねたり読んだりしないようエージェントに指示しています。
+
+手動で設定する場合は、このあとの手順に従ってください。
+
 ## 必要なもの
 
 - [uv](https://docs.astral.sh/uv/)（Python 3.10 以上は uv が用意します）
