@@ -1,10 +1,11 @@
-#!/usr/bin/env python3
-"""さくらのAI Engine (DeepSeek-V4.1-Flash-1017) 用 Stdio MCP サーバー。
+"""さくらのAI Engine 用 Stdio MCP サーバー（`sakura-subagent-mcp` コマンド）。
 
 外部依存なし（Python 3 標準ライブラリのみ）で動作します。
 提供ツール:
   - sakura_deepseek_ask: 単発／セッション継続での質問・レビュー・生成（ファイル添付対応）
   - sakura_deepseek_subagent: ワークスペース内でツール呼び出しループを行う自律サブエージェント
+
+ツール名は既存クライアントとの互換のため `sakura_deepseek_*` のままです（`model` 引数で GLM なども指定可）。
 """
 
 from __future__ import annotations
@@ -16,16 +17,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from sakura_deepseek import (
-    DEFAULT_BASE_URL,
+from . import __version__
+from .client import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
     SakuraAIEngineClient,
     extract_reasoning,
 )
+from .config import load_settings, missing_token_message
 
-SERVER_NAME = "sakura-deepseek"
-SERVER_VERSION = "1.0.0"
+SERVER_NAME = "sakura-subagent-mcp"
+SERVER_VERSION = __version__
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
@@ -39,47 +41,12 @@ def log(msg: str) -> None:
     print(f"[{SERVER_NAME}] {msg}", file=sys.stderr, flush=True)
 
 
-def parse_dotenv_file(env_path: Path) -> dict[str, str]:
-    values: dict[str, str] = {}
-    if not env_path.is_file():
-        return values
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
-        if key:
-            values[key] = value
-    return values
-
-
 def create_client(model_override: str | None = None) -> SakuraAIEngineClient:
     """毎回 .env を再読み込みしてクライアントを生成する（トークン更新に再起動不要）。"""
-    env_file = Path(os.environ.get("SAKURA_ENV_FILE") or (Path(__file__).resolve().parent / ".env"))
-    dotenv_vals = parse_dotenv_file(env_file)
-
-    token = (os.environ.get("SAKURA_AI_TOKEN") or dotenv_vals.get("SAKURA_AI_TOKEN") or "").strip()
-    base_url = (
-        os.environ.get("SAKURA_AI_BASE_URL")
-        or dotenv_vals.get("SAKURA_AI_BASE_URL")
-        or DEFAULT_BASE_URL
-    ).strip()
-    model = (
-        model_override
-        or os.environ.get("SAKURA_AI_MODEL")
-        or dotenv_vals.get("SAKURA_AI_MODEL")
-        or DEFAULT_MODEL
-    ).strip()
-
-    if not token:
-        raise ValueError(
-            f"SAKURA_AI_TOKEN が未設定です。{env_file} に SAKURA_AI_TOKEN=<UUID>:<シークレット> を設定してください。"
-        )
-    return SakuraAIEngineClient(token=token, base_url=base_url, model=model)
+    settings = load_settings(model_override)
+    if not settings.token:
+        raise ValueError(missing_token_message())
+    return SakuraAIEngineClient(token=settings.token, base_url=settings.base_url, model=settings.model)
 
 
 def is_secret_env_file(path: Path) -> bool:
@@ -419,7 +386,7 @@ def handle_sakura_deepseek_subagent(args: dict[str, Any]) -> str:
     tools = build_subagent_tool_schemas(mode)
 
     system_lines = [
-        "You are an autonomous DeepSeek-V4.1 subagent delegated a task by a parent coding agent.",
+        "You are an autonomous subagent delegated a task by a parent coding agent.",
         f"Workspace root: {root}",
         f"Mode: {mode} ({'read-only investigation' if mode == 'readonly' else 'read and file editing enabled'}).",
         "Use the provided workspace tools to inspect files before drawing conclusions.",

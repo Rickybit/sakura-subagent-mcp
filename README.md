@@ -1,63 +1,241 @@
-# さくらのAI Engine — DeepSeek-V4.1-Flash-1017 利用環境 & Antigravity MCP
+# sakura-subagent-mcp
 
-[さくらのAI Engine 利用手順（4. トークンのテスト）](https://manual.sakura.ad.jp/cloud/ai-engine/02-howto.html#id10) に準拠して、**DeepSeek-V4.1-Flash-1017**（モデルID: `preview/DeepSeek-V4.1-Flash-1017`）を CLI および **Antigravity の MCP サブエージェント**として利用する構成です。外部パッケージ不要（Python 3 標準ライブラリと `curl` のみ）で動作します。
+> [!IMPORTANT]
+> **非公式プロジェクトです。** さくらインターネット株式会社とは関係がなく、同社による公式のサポートや保証はありません。
+> 「さくらのAI Engine」はさくらインターネット株式会社が提供するサービスです。利用にあたっては同サービスの利用規約・料金体系に従ってください。
 
-## 1. トークン設定
+[さくらのAI Engine](https://manual.sakura.ad.jp/cloud/ai-engine/) で提供されるモデル（DeepSeek-V4.1-Flash、GLM-5.3-Flash など）を、MCP 対応のコーディングエージェントから**サブエージェント**として呼び出すための Stdio MCP サーバーと CLI です。
 
-`.env.example` を `.env` にコピーし、さくらのAI Engine で発行したアカウントトークン（`<UUID>:<シークレット>` 形式）を設定します。
+- **外部依存ゼロ**: Python 標準ライブラリのみで動作します。
+- **uv / uvx 対応**: `uvx` の一行で起動でき、仮想環境やパスの管理が不要です。
+- **2つの MCP ツール**: 質問・レビュー用の `sakura_deepseek_ask` と、ワークスペースを自分で調べて編集もできる `sakura_deepseek_subagent`。
+- **CLI 付き**: `sakura-ai` コマンドでターミナルから直接チャットできます。
+
+## 必要なもの
+
+- [uv](https://docs.astral.sh/uv/)（Python 3.10 以上は uv が用意します）
+- さくらのAI Engine のアカウントトークン（`<UUID>:<シークレット>` 形式）
+
+## 1. トークンを設定する
+
+`.env` は次の順で探し、最初に見つかったものを使います。
+
+1. 環境変数 `SAKURA_ENV_FILE` で指定したファイル
+2. カレントディレクトリの `.env`
+3. `~/.config/sakura-subagent-mcp/.env`（`XDG_CONFIG_HOME` が設定されていればその下）
+
+MCP サーバーとして使う場合は、3 のユーザー設定に置くのがおすすめです。どのクライアントから起動しても同じトークンが使われます。
 
 ```bash
-cp .env.example .env
-```
-
-`.env`:
-```env
+mkdir -p ~/.config/sakura-subagent-mcp
+cat > ~/.config/sakura-subagent-mcp/.env <<'EOF'
 SAKURA_AI_TOKEN=<UUID>:<シークレット>
-SAKURA_AI_BASE_URL=https://api.ai.sakura.ad.jp/v1
-SAKURA_AI_MODEL=preview/DeepSeek-V4.1-Flash-1017
+EOF
+chmod 600 ~/.config/sakura-subagent-mcp/.env
 ```
 
-> - `.env` は `.gitignore` に登録済みです。
-> - MCP サーバー（`mcp_server.py`）はツール実行のたびに `.env` を読み込むため、**トークン記入後に MCP を再起動しなくてもすぐ反映されます**。
+| 変数 | 必須 | 既定値 | 説明 |
+| --- | --- | --- | --- |
+| `SAKURA_AI_TOKEN` | ✓ | — | アカウントトークン（`<UUID>:<シークレット>`） |
+| `SAKURA_AI_BASE_URL` | | `https://api.ai.sakura.ad.jp/v1` | OpenAI 互換エンドポイント |
+| `SAKURA_AI_MODEL` | | `preview/DeepSeek-V4.1-Flash-1017` | 既定のモデル ID |
+| `SAKURA_ENV_FILE` | | — | `.env` の場所を明示する |
 
-## 2. Antigravity MCP サブエージェントとしての利用
+- 環境変数が設定されていれば `.env` の値より優先されます。MCP クライアントの `env` 欄にトークンを直接書くこともできます。
+- MCP サーバーはツール実行のたびに `.env` を読み直すため、トークンを書き換えても再起動は不要です。
+- カレントディレクトリの `.env` が優先されるため、作業中のプロジェクトの `.env` に `SAKURA_AI_*` があるとそちらが使われます。
 
-グローバルプラグイン `~/.gemini/config/plugins/sakura-deepseek/` として登録済みです。Antigravity から以下の2つの MCP ツールとして呼び出せます。
+## 2. MCP クライアントに登録する
 
-- **`sakura_deepseek_ask`**: 質問・コードレビュー・セカンドオピニオン・下書き生成（`session_id` による複数ターン継続、`files` によるファイル添付、`model` でのモデル切替対応）
-- **`sakura_deepseek_subagent`**: `cwd` 内のファイルを自律的に調査（`mode: "readonly"`）・編集（`mode: "edit"`）する Function Calling ループ付きサブエージェント（ワークスペース外および `.git` / `.env` へのアクセスは保護のためブロック）
-
-主な対応モデルID（`model` 引数または `.env` の `SAKURA_AI_MODEL` で切り替え可能）：
-- DeepSeek V4.1: `preview/DeepSeek-V4.1-Flash-1017`（既定）
-- GLM 5.3: `preview/GLM-5.3-Flash`
-
-チャットで「DeepSeek V4.1 にこのコードをレビューさせて」「GLM 5.3 サブエージェントにこのリポジトリを調査させて」のように依頼するだけで呼び出せます。
-
-## 3. 疎通テスト（curl）
+起動コマンドは次のとおりです（どのクライアントでも共通）。
 
 ```bash
-./test_token.sh "こんにちは！"
+uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent-mcp
 ```
 
-## 4. CLI の使い方（`sakura_deepseek.py`）
+> [!TIP]
+> - Claude Desktop など GUI アプリからは `uvx` にパスが通っていないことがあります。その場合は `which uvx` で調べた絶対パス（例: `/Users/you/.local/bin/uvx`）を `command` に書いてください。
+> - 毎回 GitHub を見に行かせたくない場合は `uv tool install git+https://github.com/Rickybit/sakura-subagent-mcp` でインストールし、`command` を `sakura-subagent-mcp` にします。更新は `uv tool upgrade sakura-subagent-mcp` です。
+> - リポジトリがプライベートの間は、そのリポジトリを読める Git 認証（`gh auth login` など）が必要です。
+
+### Claude Code
 
 ```bash
-# 単発プロンプト（ストリーミング出力）
-python3 sakura_deepseek.py "DeepSeek-V4.1の特徴を3行で教えて"
+claude mcp add --scope user sakura -- uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-subagent-mcp
+```
 
-# 対話チャットモード（引数なし）
-python3 sakura_deepseek.py
+### Claude Desktop
 
-# 思考過程 (reasoning) も表示する
-python3 sakura_deepseek.py --show-reasoning "素数判定のPythonコードを書いて"
+`~/Library/Application Support/Claude/claude_desktop_config.json`（Windows は `%APPDATA%\Claude\claude_desktop_config.json`）
 
-# 画像を入力する（マルチモーダル対応）
-python3 sakura_deepseek.py -i ./sample.png "この画像の内容を説明して"
+```json
+{
+  "mcpServers": {
+    "sakura": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Rickybit/sakura-subagent-mcp", "sakura-subagent-mcp"]
+    }
+  }
+}
+```
 
-# 生のJSONレスポンスを確認する
-python3 sakura_deepseek.py --raw "こんにちは！"
+### Cursor
+
+`~/.cursor/mcp.json`（プロジェクト単位なら `.cursor/mcp.json`）に、Claude Desktop と同じ `mcpServers` の形で書きます。
+
+### Gemini CLI
+
+`~/.gemini/settings.json`
+
+```json
+{
+  "mcpServers": {
+    "sakura": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Rickybit/sakura-subagent-mcp", "sakura-subagent-mcp"]
+    }
+  }
+}
+```
+
+### Antigravity
+
+MCP 設定（`mcp_config.json`）に追加します。
+
+```json
+{
+  "mcpServers": {
+    "sakura": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Rickybit/sakura-subagent-mcp", "sakura-subagent-mcp"]
+    }
+  }
+}
+```
+
+### Codex CLI
+
+`~/.codex/config.toml`
+
+```toml
+[mcp_servers.sakura]
+command = "uvx"
+args = ["--from", "git+https://github.com/Rickybit/sakura-subagent-mcp", "sakura-subagent-mcp"]
+```
+
+### `.env` の場所をクライアント側で指定する場合
+
+ユーザー設定（`~/.config/sakura-subagent-mcp/.env`）以外に置いたときは、`env` で `SAKURA_ENV_FILE` を渡します。
+
+```json
+"env": { "SAKURA_ENV_FILE": "/path/to/.env" }
+```
+
+## 3. 提供ツール
+
+ツール名は既存の設定との互換のため `sakura_deepseek_*` ですが、`model` 引数で GLM など他のモデルも指定できます。
+
+### `sakura_deepseek_ask`
+
+質問、コードレビュー、セカンドオピニオン、下書き生成に使います。
+
+| 引数 | 説明 |
+| --- | --- |
+| `prompt`（必須） | 送る指示や質問 |
+| `system` | system プロンプト |
+| `files` | 内容を添付するローカルファイルのパス（配列） |
+| `session_id` / `reset_session` | 会話を続けるためのセッション ID と、その履歴のリセット |
+| `model` | モデル ID の上書き |
+| `temperature` / `max_tokens` | 既定は `0.7` / `4096` |
+| `include_reasoning` | モデルの思考過程（reasoning）も返す |
+
+### `sakura_deepseek_subagent`
+
+`cwd` の中だけを対象に、ファイルの一覧・読み取り・検索を自分で繰り返して調べ、結果を報告します。`mode: "edit"` ではファイルの作成・編集もします。
+
+| 引数 | 説明 |
+| --- | --- |
+| `task`（必須） | 依頼内容と期待する出力 |
+| `cwd`（必須） | 作業対象ディレクトリの絶対パス |
+| `mode` | `readonly`（既定）または `edit` |
+| `max_steps` | ツール呼び出しの上限（既定 12、最大 25） |
+| `system` / `model` / `temperature` / `max_tokens` / `include_reasoning` | `ask` と同様（`temperature` の既定は `0.3`） |
+
+### 主なモデル ID
+
+| モデル | ID |
+| --- | --- |
+| DeepSeek V4.1 Flash（既定） | `preview/DeepSeek-V4.1-Flash-1017` |
+| GLM 5.3 Flash | `preview/GLM-5.3-Flash` |
+
+エージェントには「DeepSeek V4.1 にこのコードをレビューさせて」「GLM 5.3 のサブエージェントにこのリポジトリを調査させて」のように頼めば呼び出されます。
+
+## 4. CLI（`sakura-ai`）
+
+```bash
+# インストールせずに実行
+uvx --from git+https://github.com/Rickybit/sakura-subagent-mcp sakura-ai "DeepSeek-V4.1の特徴を3行で教えて"
+
+# 対話モード（引数なし）。/clear で履歴を消去、exit で終了
+sakura-ai
+
+# 思考過程も表示
+sakura-ai --show-reasoning "素数判定のPythonコードを書いて"
+
+# 画像を添付（マルチモーダル対応モデル）
+sakura-ai -i ./sample.png "この画像の内容を説明して"
+
+# モデルを切り替える / 生の JSON を見る
+sakura-ai -m preview/GLM-5.3-Flash "こんにちは！"
+sakura-ai --raw "こんにちは！"
+```
+
+## 5. 疎通テスト（curl）
+
+[さくらのAI Engine 利用手順（4. トークンのテスト）](https://manual.sakura.ad.jp/cloud/ai-engine/02-howto.html#id10) と同じリクエストを curl で送ります。
+
+```bash
+./scripts/test_token.sh "こんにちは！"
+```
+
+## 開発
+
+```bash
+git clone https://github.com/Rickybit/sakura-subagent-mcp.git
+cd sakura-subagent-mcp
+cp .env.example .env   # トークンを記入
+
+uv run sakura-ai "こんにちは！"
+uv run sakura-subagent-mcp   # Stdio MCP サーバー（標準入力で JSON-RPC を待ち受け）
+```
+
+手元のコードを MCP クライアントから使うときは、起動コマンドを次のようにします（コードの変更がすぐ反映されます）。
+
+```json
+{
+  "command": "uv",
+  "args": ["run", "--directory", "/path/to/sakura-subagent-mcp", "sakura-subagent-mcp"]
+}
+```
+
+```text
+.
+├── pyproject.toml
+├── src/sakura_subagent_mcp/
+│   ├── config.py   # .env の探索と設定の読み込み
+│   ├── client.py   # さくらのAI Engine API クライアント
+│   ├── cli.py      # sakura-ai コマンド
+│   └── server.py   # MCP サーバー（sakura-subagent-mcp コマンド）
+└── scripts/test_token.sh
 ```
 
 ## 注意点
 
-- Reasoning（思考）が有効なモデルでは `reasoning` と `content` の両方が `max_tokens` を消費するため、デフォルトを `4096` に設定しています（`finish_reason: "length"` の場合は自動で警告を出します）。
+- reasoning（思考）が有効なモデルでは、思考と回答の両方が `max_tokens` を消費します。既定値を `4096` にしてあり、`finish_reason: "length"` で打ち切られたときは警告を出します。
+- `sakura_deepseek_subagent` は `cwd` の外、`.git`、`.env` / `.env.*`（`.env.example` などを除く）にはアクセスしません。ただし `mode: "edit"` ではモデルの判断でファイルを書き換えるため、Git で管理されたディレクトリで使ってください。
+- `sakura_deepseek_ask` の `files` は、MCP サーバーのプロセスが読めるファイルなら `cwd` に関係なく添付できます（`.env` 系は除く）。
+- 添付したファイルやプロンプトは、さくらのAI Engine に送信されます。
+
+## ライセンス
+
+[MIT](LICENSE)

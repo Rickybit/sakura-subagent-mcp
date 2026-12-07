@@ -1,0 +1,26 @@
+[project]
+name = "sakura-subagent-mcp"
+version = "1.1.0"
+description = "Unofficial MCP server to use Sakura AI Engine models (DeepSeek-V4.1, GLM-5.3, etc.) as AI subagents"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["mcp", "sakura", "ai-engine", "deepseek", "glm", "subagent"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Natural Language :: Japanese",
+]
+
+[project.urls]
+Repository = "https://github.com/Rickybit/sakura-subagent-mcp"
+
+[project.scripts]
+sakura-subagent-mcp = "sakura_subagent_mcp.server:main"
+sakura-ai = "sakura_subagent_mcp.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.12,<0.11.0"]
+build-backend = "uv_build"

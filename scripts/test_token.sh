@@ -1,16 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 _ENV_TOKEN="${SAKURA_AI_TOKEN:-}"
 _ENV_BASE_URL="${SAKURA_AI_BASE_URL:-}"
 _ENV_MODEL="${SAKURA_AI_MODEL:-}"
 
-if [[ -f "${SCRIPT_DIR}/.env" ]]; then
+# .env の探索順は Python 側と同じ: SAKURA_ENV_FILE → カレントの .env → ~/.config/sakura-subagent-mcp/.env
+# （加えて、このスクリプトのあるリポジトリ直下の .env も探す）
+ENV_FILE=""
+if [[ -n "${SAKURA_ENV_FILE:-}" ]]; then
+  ENV_FILE="${SAKURA_ENV_FILE/#\~/$HOME}"
+else
+  for candidate in "${PWD}/.env" "${XDG_CONFIG_HOME:-$HOME/.config}/sakura-subagent-mcp/.env" "${REPO_ROOT}/.env"; do
+    if [[ -f "${candidate}" ]]; then
+      ENV_FILE="${candidate}"
+      break
+    fi
+  done
+fi
+
+if [[ -n "${ENV_FILE}" && -f "${ENV_FILE}" ]]; then
   set -a
-  # shellcheck disable=SC1091
-  source "${SCRIPT_DIR}/.env"
+  # shellcheck disable=SC1090
+  source "${ENV_FILE}"
   set +a
 fi
 
