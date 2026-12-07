@@ -11,6 +11,7 @@ from . import __version__
 from .client import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
+    MAX_OUTPUT_TOKENS,
     SakuraAIEngineClient,
     build_user_message,
     extract_reasoning,
@@ -175,7 +176,7 @@ def parse_args() -> argparse.Namespace:
         "--max-tokens",
         type=int,
         default=DEFAULT_MAX_TOKENS,
-        help=f"max_tokens (既定: {DEFAULT_MAX_TOKENS}。reasoningモデルでは大きめ推奨)",
+        help=f"max_tokens (既定: {DEFAULT_MAX_TOKENS}、上限: {MAX_OUTPUT_TOKENS}。reasoning も含む)",
     )
     parser.add_argument("--no-stream", action="store_true", help="ストリーミングを無効化する")
     parser.add_argument("--show-reasoning", action="store_true", help="思考過程 (reasoning) も表示する")

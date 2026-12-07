@@ -21,6 +21,7 @@ from . import __version__
 from .client import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
+    MAX_OUTPUT_TOKENS,
     SakuraAIEngineClient,
     extract_reasoning,
 )
@@ -35,6 +36,32 @@ MAX_FILE_BYTES = 32_768
 
 # セッションIDごとの会話履歴（MCPサーバープロセス内で保持）
 SESSIONS: dict[str, list[dict[str, Any]]] = {}
+
+# 1セッションで保持する往復（user+assistant）の上限。古いものから捨てる。
+MAX_SESSION_TURNS = 20
+
+
+def trim_session(
+    messages: list[dict[str, Any]], max_turns: int = MAX_SESSION_TURNS
+) -> list[dict[str, Any]]:
+    """セッション履歴を直近 max_turns 往復までに切り詰めた新しいリストを返す。
+
+    先頭の system メッセージは保持し、それ以外は末尾の max_turns * 2 件のみ残す。
+    入力リストは変更しない。
+    """
+    if not messages:
+        return []
+
+    head: list[dict[str, Any]] = []
+    rest: list[dict[str, Any]] = list(messages)
+    if rest and rest[0].get("role") == "system":
+        head = [rest[0]]
+        rest = rest[1:]
+
+    limit = max(0, int(max_turns)) * 2
+    if limit == 0:
+        return head
+    return head + rest[-limit:]
 
 
 def log(msg: str) -> None:
@@ -346,7 +373,9 @@ def handle_sakura_deepseek_ask(args: dict[str, Any]) -> str:
     finish_reason = choice.get("finish_reason")
 
     if session_id:
-        SESSIONS[str(session_id)] = messages + [{"role": "assistant", "content": content}]
+        SESSIONS[str(session_id)] = trim_session(
+            messages + [{"role": "assistant", "content": content}]
+        )
 
     parts: list[str] = []
     if include_reasoning and reasoning:
@@ -556,16 +585,17 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "sakura_deepseek_ask",
         "description": (
-            "Ask or delegate a task to DeepSeek-V4.1-Flash-1017 on Sakura AI Engine. "
-            "Supports code review, second opinions, drafting, multi-turn sessions via session_id, "
-            "and attaching local file contents via files."
+            f"Ask or delegate a task to a model on Sakura AI Engine (default: {DEFAULT_MODEL}; "
+            "pass `model`, e.g. preview/GLM-5.3-Flash, to switch). "
+            "Supports code review, second opinions, drafting, multi-turn sessions via session_id "
+            f"(last {MAX_SESSION_TURNS} turns kept), and attaching local file contents via files."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "prompt": {
                     "type": "string",
-                    "description": "Prompt or instruction to send to DeepSeek-V4.1.",
+                    "description": "Prompt or instruction to send to the model.",
                 },
                 "system": {
                     "type": "string",
@@ -594,7 +624,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 },
                 "max_tokens": {
                     "type": "integer",
-                    "description": f"Maximum tokens including reasoning (default: {DEFAULT_MAX_TOKENS}).",
+                    "description": f"Maximum tokens including reasoning (default: {DEFAULT_MAX_TOKENS}, max: {MAX_OUTPUT_TOKENS}).",
                 },
                 "include_reasoning": {
                     "type": "boolean",
@@ -607,7 +637,8 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "sakura_deepseek_subagent",
         "description": (
-            "Run DeepSeek-V4.1-Flash-1017 on Sakura AI Engine as an autonomous tool-calling subagent "
+            f"Run a Sakura AI Engine model (default: {DEFAULT_MODEL}; switch with `model`) "
+            "as an autonomous tool-calling subagent "
             "confined to a workspace directory (cwd). In 'readonly' mode (default), it can list, read, "
             "and search files to investigate and report back. In 'edit' mode, it can also write and edit files inside cwd."
         ),
@@ -616,7 +647,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "task": {
                     "type": "string",
-                    "description": "Clear task description and expected output for the DeepSeek subagent.",
+                    "description": "Clear task description and expected output for the subagent.",
                 },
                 "cwd": {
                     "type": "string",
@@ -641,7 +672,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 },
                 "max_tokens": {
                     "type": "integer",
-                    "description": f"Maximum tokens per LLM turn including reasoning (default: {DEFAULT_MAX_TOKENS}).",
+                    "description": f"Maximum tokens per LLM turn including reasoning (default: {DEFAULT_MAX_TOKENS}, max: {MAX_OUTPUT_TOKENS}).",
                 },
                 "temperature": {
                     "type": "number",

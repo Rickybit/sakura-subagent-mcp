@@ -6,10 +6,10 @@
 
 [さくらのAI Engine](https://manual.sakura.ad.jp/cloud/ai-engine/) で提供されるモデル（DeepSeek-V4.1-Flash、GLM-5.3-Flash など）を、MCP 対応のコーディングエージェントから**サブエージェント**として呼び出すための Stdio MCP サーバーと CLI です。
 
-- **外部依存ゼロ**: Python 標準ライブラリのみで動作します。
-- **uv / uvx 対応**: `uvx` の一行で起動でき、仮想環境やパスの管理が不要です。
-- **2つの MCP ツール**: 質問・レビュー用の `sakura_deepseek_ask` と、ワークスペースを自分で調べて編集もできる `sakura_deepseek_subagent`。
-- **CLI 付き**: `sakura-ai` コマンドでターミナルから直接チャットできます。
+- 外部の依存はなく、Python 標準ライブラリのみで動作します。
+- uv / uvx に対応しており、`uvx` の一行で起動でき、仮想環境やパスの管理が不要です。
+- MCP ツールは質問・レビュー用の `sakura_deepseek_ask` と、ワークスペースを自分で調べて編集もできる `sakura_deepseek_subagent` の2つです。
+- CLI も付いており、`sakura-ai` コマンドでターミナルから直接チャットできます。
 
 ## 必要なもの
 
@@ -144,9 +144,9 @@ args = ["--from", "git+https://github.com/Rickybit/sakura-subagent-mcp", "sakura
 | `prompt`（必須） | 送る指示や質問 |
 | `system` | system プロンプト |
 | `files` | 内容を添付するローカルファイルのパス（配列） |
-| `session_id` / `reset_session` | 会話を続けるためのセッション ID と、その履歴のリセット |
+| `session_id` / `reset_session` | 会話を続けるためのセッション ID と、その履歴のリセット。履歴は直近 20 往復まで保持し、それより古い往復は捨てます。履歴は MCP サーバーのプロセスメモリ上にあり、再起動すると消えます |
 | `model` | モデル ID の上書き |
-| `temperature` / `max_tokens` | 既定は `0.7` / `4096` |
+| `temperature` / `max_tokens` | 既定は `0.7` / `16384`。`max_tokens` の上限は `32000`（思考トークンも含む） |
 | `include_reasoning` | モデルの思考過程（reasoning）も返す |
 
 ### `sakura_deepseek_subagent`
@@ -207,6 +207,8 @@ cp .env.example .env   # トークンを記入
 
 uv run sakura-ai "こんにちは！"
 uv run sakura-subagent-mcp   # Stdio MCP サーバー（標準入力で JSON-RPC を待ち受け）
+
+uv run python -m unittest discover -s tests   # テスト（ネットワーク不要）
 ```
 
 手元のコードを MCP クライアントから使うときは、起動コマンドを次のようにします（コードの変更がすぐ反映されます）。
@@ -226,12 +228,16 @@ uv run sakura-subagent-mcp   # Stdio MCP サーバー（標準入力で JSON-RPC
 │   ├── client.py   # さくらのAI Engine API クライアント
 │   ├── cli.py      # sakura-ai コマンド
 │   └── server.py   # MCP サーバー（sakura-subagent-mcp コマンド）
+├── tests/          # unittest（標準ライブラリのみ）
 └── scripts/test_token.sh
 ```
 
 ## 注意点
 
-- reasoning（思考）が有効なモデルでは、思考と回答の両方が `max_tokens` を消費します。既定値を `4096` にしてあり、`finish_reason: "length"` で打ち切られたときは警告を出します。
+- reasoning（思考）が有効なモデルでは、思考と回答の両方が `max_tokens` を消費します。既定 16,384・上限 32,000（API のモデル上限）で、思考トークンも含みます。`finish_reason: "length"` で打ち切られたときは警告を出します。
+- さくらのAI Engine は1リクエストの処理を約5分で打ち切ります。クライアントは 310 秒待ちます。長い生成は `max_tokens` に達する前に切れることがあります。
+- HTTP 429（レート制限）や 502/503/504 は、最大3回まで間隔を空けて自動で再試行します（`Retry-After` ヘッダがあれば従います）。
+- モデルが思考だけで終わり回答が空になることがあります。CLI は警告を出し、MCP ツールは「(content が空でした)」と返します。
 - `sakura_deepseek_subagent` は `cwd` の外、`.git`、`.env` / `.env.*`（`.env.example` などを除く）にはアクセスしません。ただし `mode: "edit"` ではモデルの判断でファイルを書き換えるため、Git で管理されたディレクトリで使ってください。
 - `sakura_deepseek_ask` の `files` は、MCP サーバーのプロセスが読めるファイルなら `cwd` に関係なく添付できます（`.env` 系は除く）。
 - 添付したファイルやプロンプトは、さくらのAI Engine に送信されます。
